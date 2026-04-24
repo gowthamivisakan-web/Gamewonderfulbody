@@ -1,0 +1,783 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Our Wonderful Body - Quiz Game!</title>
+    <style>
+        /* CSS reset and fonts */
+        body, html {
+            margin: 0;
+            padding: 0;
+            font-family: 'Comic Sans MS', 'Chalkboard SE', 'Segoe UI', sans-serif;
+            background-color: #e0f7fa;
+            /* Fun polka dot background */
+            background-image: radial-gradient(#b2ebf2 20%, transparent 20%), radial-gradient(#b2ebf2 20%, transparent 20%);
+            background-size: 60px 60px;
+            background-position: 0 0, 30px 30px;
+            color: #333;
+            overflow-x: hidden;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* Screen Management */
+        .screen {
+            display: none;
+            width: 100%;
+            height: 100%;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: absolute;
+            top: 0;
+            left: 0;
+            padding: 20px;
+            box-sizing: border-box;
+            background-color: rgba(224, 247, 250, 0.95); /* semi-transparent to show dots */
+        }
+        .screen.active {
+            display: flex;
+        }
+
+        /* Header */
+        header {
+            width: 100%;
+            max-width: 800px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            background: white;
+            padding: 15px 25px;
+            border-radius: 20px;
+            box-shadow: 0 6px 0px rgba(0,0,0,0.05);
+            box-sizing: border-box;
+            border: 3px solid #b2ebf2;
+        }
+        .score-board {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: #ff9800;
+        }
+        .progress-container {
+            flex-grow: 1;
+            margin: 0 20px;
+            background: #eee;
+            height: 25px;
+            border-radius: 15px;
+            border: 3px solid #ccc;
+            overflow: hidden;
+            position: relative;
+        }
+        .progress-bar {
+            width: 0%;
+            height: 100%;
+            background: linear-gradient(90deg, #4caf50, #8bc34a);
+            transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            border-radius: 10px 0 0 10px;
+        }
+        #btn-sound {
+            font-size: 1.5rem;
+            background: #fff;
+            border: 3px solid #ccc;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 4px 0 #ccc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        #btn-sound:hover { transform: translateY(2px); box-shadow: 0 2px 0 #ccc; }
+        #btn-sound:active { transform: translateY(4px); box-shadow: none; }
+
+        /* Question Area */
+        .question-container {
+            max-width: 800px;
+            width: 100%;
+            background: white;
+            padding: 40px;
+            border-radius: 25px;
+            box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+            text-align: center;
+            box-sizing: border-box;
+            border: 4px solid #4fc3f7;
+        }
+        .q-meta {
+            font-size: 1.3rem;
+            color: #78909c;
+            font-weight: bold;
+            margin-bottom: 15px;
+        }
+        .question-text {
+            font-size: 2.2rem;
+            margin-bottom: 30px;
+            color: #0277bd;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+            flex-wrap: wrap;
+        }
+        .question-text button.tts {
+            font-size: 1.5rem;
+            background: #e1f5fe;
+            border: 3px solid #81d4fa;
+            border-radius: 50%;
+            width: 50px;
+            height: 50px;
+            cursor: pointer;
+            transition: 0.2s;
+            box-shadow: 0 4px 0 #81d4fa;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .question-text button.tts:hover { transform: translateY(2px); box-shadow: 0 2px 0 #81d4fa; }
+        .question-text button.tts:active { transform: translateY(4px); box-shadow: none; }
+
+        /* MCQ / TF Options */
+        .options {
+            display: grid;
+            gap: 20px;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        }
+        .option-btn {
+            font-size: 1.6rem;
+            padding: 20px;
+            border: 4px solid #b3e5fc;
+            border-radius: 15px;
+            background: white;
+            cursor: pointer;
+            transition: 0.2s;
+            font-family: inherit;
+            font-weight: bold;
+            color: #333;
+            box-shadow: 0 6px 0 #81d4fa;
+        }
+        .option-btn:hover:not(:disabled) {
+            transform: translateY(2px);
+            box-shadow: 0 4px 0 #81d4fa;
+            background: #e1f5fe;
+        }
+        .option-btn:active:not(:disabled) {
+            transform: translateY(6px);
+            box-shadow: none;
+        }
+        .option-btn:disabled {
+            cursor: not-allowed;
+            opacity: 0.8;
+        }
+        /* Correct / Wrong States */
+        .option-btn.correct {
+            background: #4caf50 !important;
+            color: white;
+            border-color: #2e7d32;
+            box-shadow: 0 6px 0 #1b5e20;
+        }
+        .option-btn.wrong {
+            background: #f44336 !important;
+            color: white;
+            border-color: #c62828;
+            box-shadow: 0 6px 0 #b71c1c;
+        }
+
+        /* Match UI (Accessible Drag-n-Drop alternative) */
+        .match-container {
+            display: flex;
+            justify-content: space-between;
+            gap: 20px;
+            max-width: 600px;
+            margin: 0 auto;
+        }
+        .match-col {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            width: 48%;
+        }
+        .match-btn {
+            font-size: 1.4rem;
+            padding: 15px 10px;
+            border: 4px solid #e0e0e0;
+            border-radius: 12px;
+            background: white;
+            cursor: pointer;
+            transition: 0.2s;
+            font-family: inherit;
+            font-weight: bold;
+            color: #333;
+            box-shadow: 0 5px 0 #bdbdbd;
+        }
+        .match-btn:hover:not(.matched) {
+            transform: translateY(2px);
+            box-shadow: 0 3px 0 #bdbdbd;
+        }
+        .match-btn:active:not(.matched) {
+            transform: translateY(5px);
+            box-shadow: none;
+        }
+        .match-btn.selected {
+            border-color: #ff9800;
+            background: #fff3e0;
+            box-shadow: 0 5px 0 #f57c00;
+            transform: scale(1.02);
+        }
+        .match-btn.matched {
+            background: #e8f5e9;
+            color: #4caf50;
+            border-color: #81c784;
+            box-shadow: none;
+            transform: translateY(5px);
+            cursor: default;
+        }
+
+        /* Feedback Toast */
+        .feedback {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 2.5rem;
+            font-weight: bold;
+            padding: 20px 40px;
+            border-radius: 40px;
+            color: white;
+            opacity: 0;
+            pointer-events: none;
+            transition: 0.3s;
+            z-index: 1000;
+            box-shadow: 0 6px 15px rgba(0,0,0,0.2);
+            text-shadow: 2px 2px 0px rgba(0,0,0,0.2);
+        }
+        .feedback.success { background: #4caf50; opacity: 1; transform: translateX(-50%) translateY(-20px); }
+        .feedback.error { background: #f44336; opacity: 1; transform: translateX(-50%) translateY(-20px); }
+
+        /* Animations */
+        .bounce { animation: bounce 0.5s cubic-bezier(0.36, 0, 0.66, -0.56); }
+        @keyframes bounce { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-15px) scale(1.05); } }
+        
+        .shake { animation: shake 0.4s; }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-10px); } 75% { transform: translateX(10px); } }
+        
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.08); } 100% { transform: scale(1); } }
+        
+        .confetti {
+            position: absolute;
+            width: 15px;
+            height: 15px;
+            top: -20px;
+            z-index: 9999;
+            border-radius: 3px;
+        }
+        @keyframes fall {
+            0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+            100% { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+        }
+
+        /* Accessibility Focus */
+        button:focus { outline: 4px dashed #ff9800; outline-offset: 4px; }
+
+        /* Start & End Screens */
+        h1 { font-size: 4rem; color: #ff5722; text-shadow: 3px 3px 0px #fff; text-align: center; margin-bottom: 10px; line-height: 1.2; }
+        .subtitle { font-size: 1.8rem; color: #555; margin-bottom: 40px; text-align: center; font-weight: bold; background: white; padding: 10px 20px; border-radius: 20px; border: 3px dashed #ccc;}
+        .start-btn, .restart-btn {
+            font-size: 2.5rem;
+            padding: 20px 60px;
+            background: #ff9800;
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 8px 0 #e65100;
+            transition: 0.1s;
+            font-family: inherit;
+            font-weight: bold;
+            animation: pulse 2s infinite;
+        }
+        .start-btn:active, .restart-btn:active { transform: translateY(8px); box-shadow: none; animation: none; }
+        .stars-container { font-size: 5rem; margin: 20px 0; color: #ffeb3b; text-shadow: 0 0 10px #f57f17; }
+        .final-score-text { font-size: 2.5rem; color: #2196f3; font-weight: bold; margin-bottom: 40px; }
+
+        /* Responsive */
+        @media (max-width: 600px) {
+            h1 { font-size: 2.5rem; }
+            .subtitle { font-size: 1.3rem; }
+            .question-text { font-size: 1.6rem; }
+            .option-btn, .match-btn { font-size: 1.1rem; padding: 12px; }
+            .question-container { padding: 20px; }
+            header { flex-direction: column; gap: 15px; border-radius: 15px; }
+            .progress-container { width: 100%; margin: 0; }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- START SCREEN -->
+    <div id="screen-start" class="screen active">
+        <h1>Our Wonderful Body! 🏃‍♂️🧠</h1>
+        <p class="subtitle">A Fun Quiz Game for Grade 2</p>
+        <button class="start-btn" onclick="startGame()">Play Now ▶️</button>
+        <div style="margin-top: 40px; background: white; padding: 15px 25px; border-radius: 15px; border: 3px solid #ccc;">
+            <label style="font-size: 1.5rem; cursor: pointer; font-weight: bold; color: #555;">
+                <input type="checkbox" id="sound-toggle" checked onchange="toggleSound(this.checked)" style="transform: scale(1.5); margin-right: 15px;"> Enable Sounds 🔊
+            </label>
+        </div>
+    </div>
+
+    <!-- GAME SCREEN -->
+    <div id="screen-game" class="screen">
+        <header>
+            <div class="controls">
+                <button onclick="toggleSoundFromGame()" id="btn-sound" aria-label="Toggle Sound">🔊</button>
+            </div>
+            <div class="progress-container">
+                <div class="progress-bar" id="progress-bar"></div>
+            </div>
+            <div class="score-board">
+                ⭐ <span id="score-display">0</span>
+            </div>
+        </header>
+
+        <div class="question-container">
+            <div class="q-meta">Question <span id="q-current">1</span> of <span id="q-total">10</span></div>
+            <div class="question-text">
+                <span id="question-image" style="font-size: 3.5rem;"></span>
+                <span id="question-text">Question goes here?</span>
+                <button class="tts" onclick="readQuestion()" aria-label="Read out loud">🗣️</button>
+            </div>
+            
+            <div id="options-area" class="options">
+                <!-- Buttons injected here by JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- END SCREEN -->
+    <div id="screen-end" class="screen">
+        <h1>Quiz Complete! 🎉</h1>
+        <div class="stars-container" id="final-stars">⭐⭐⭐</div>
+        <p class="final-score-text">You scored <span id="final-score">0</span> points!</p>
+        <button class="restart-btn" onclick="resetGame()">Play Again 🔄</button>
+    </div>
+
+    <!-- FEEDBACK TOAST -->
+    <div id="feedback-toast" class="feedback" aria-live="polite">Great job!</div>
+
+    <script>
+        // --- QUIZ DATA ---
+        const quizData = [
+            // External & Functions
+            {
+                type: 'mcq',
+                question: "Which part of our body helps us run and jump?",
+                options: ["Hands ✋", "Legs 🦵", "Nose 👃"],
+                answer: "Legs 🦵",
+                image: "🏃"
+            },
+            {
+                type: 'match',
+                question: "Match the body part to what it does!",
+                pairs: [
+                    { id: "mouth", label: "Mouth 👄", matchWith: "Eat 🍎" },
+                    { id: "hands", label: "Hands ✋", matchWith: "Hold 🧸" },
+                    { id: "legs", label: "Legs 🦵", matchWith: "Walk 🚶" }
+                ]
+            },
+            // Sense Organs
+            {
+                type: 'tf',
+                question: "True or False: We have 5 sense organs.",
+                options: ["True ✅", "False ❌"],
+                answer: "True ✅",
+                image: "🖐️"
+            },
+            {
+                type: 'match',
+                question: "Match the sense organs to what they do!",
+                pairs: [
+                    { id: "eyes", label: "Eyes 👀", matchWith: "See 👁️" },
+                    { id: "ears", label: "Ears 👂", matchWith: "Hear 🎵" },
+                    { id: "tongue", label: "Tongue 👅", matchWith: "Taste 🍦" }
+                ]
+            },
+            {
+                type: 'mcq',
+                question: "I use my _____ to smell a beautiful flower.",
+                options: ["Nose 👃", "Ears 👂", "Skin ✋"],
+                answer: "Nose 👃",
+                image: "🌸"
+            },
+            // Internal Organs
+            {
+                type: 'mcq',
+                question: "Which organ is inside our head and helps us think?",
+                options: ["Heart ❤️", "Stomach 🍽️", "Brain 🧠"],
+                answer: "Brain 🧠",
+                image: "🤔"
+            },
+            {
+                type: 'match',
+                question: "Match the internal organ to its job!",
+                pairs: [
+                    { id: "heart", label: "Heart ❤️", matchWith: "Pumps Blood 🩸" },
+                    { id: "lungs", label: "Lungs 🫁", matchWith: "Help us Breathe 🌬️" },
+                    { id: "stomach", label: "Stomach 🍽️", matchWith: "Digests Food 🥪" }
+                ]
+            },
+            // Healthy Habits
+            {
+                type: 'mcq',
+                question: "How many times should we brush our teeth every day?",
+                options: ["Never 🙅", "Once ☝️", "Twice ✌️"],
+                answer: "Twice ✌️",
+                image: "🦷"
+            },
+            {
+                type: 'tf',
+                question: "True or False: Drinking plenty of water is a healthy habit.",
+                options: ["True ✅", "False ❌"],
+                answer: "True ✅",
+                image: "💧"
+            },
+            {
+                type: 'tf',
+                question: "True or False: Playing video games all day makes our body strong.",
+                options: ["True ✅", "False ❌"],
+                answer: "False ❌",
+                image: "🎮"
+            }
+        ];
+
+        // --- GAME STATE ---
+        let currentQuestionIndex = 0;
+        let score = 0;
+        let soundEnabled = true;
+        let quizQuestions = [];
+        let audioCtx;
+        
+        // Match Game State
+        let selectedMatchId = null;
+        let matchedCount = 0;
+
+        // --- AUDIO SYSTEM (Web Audio API) ---
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+        }
+
+        function playSound(type) {
+            if (!soundEnabled) return;
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+            
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            
+            if (type === 'correct') {
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(600, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1200, audioCtx.currentTime + 0.15);
+                gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.5);
+            } else if (type === 'wrong') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(250, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.2);
+                gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.3);
+            } else if (type === 'win') {
+                const freqs = [400, 500, 600, 800, 1000, 1200];
+                let startTime = audioCtx.currentTime;
+                freqs.forEach((freq, i) => {
+                    const o = audioCtx.createOscillator();
+                    const g = audioCtx.createGain();
+                    o.connect(g);
+                    g.connect(audioCtx.destination);
+                    o.type = 'sine';
+                    o.frequency.value = freq;
+                    g.gain.setValueAtTime(0.2, startTime + i * 0.1);
+                    g.gain.exponentialRampToValueAtTime(0.01, startTime + i * 0.1 + 0.3);
+                    o.start(startTime + i * 0.1);
+                    o.stop(startTime + i * 0.1 + 0.3);
+                });
+            }
+        }
+
+        function toggleSound(enabled) {
+            soundEnabled = enabled;
+        }
+
+        function toggleSoundFromGame() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('btn-sound').innerText = soundEnabled ? '🔊' : '🔇';
+            document.getElementById('sound-toggle').checked = soundEnabled;
+        }
+
+        function readQuestion() {
+            if (!soundEnabled) return;
+            if ('speechSynthesis' in window) {
+                window.speechSynthesis.cancel();
+                const q = quizQuestions[currentQuestionIndex];
+                // Remove emojis before speaking so screen reader sounds natural
+                const cleanText = q.question.replace(/([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF])/g, '');
+                const utterance = new SpeechSynthesisUtterance(cleanText);
+                utterance.rate = 0.85; // slightly slower for kids
+                utterance.pitch = 1.1; // slightly higher and happier
+                window.speechSynthesis.speak(utterance);
+            }
+        }
+
+        // --- GAME LOGIC ---
+        function startGame() {
+            initAudio();
+            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+            
+            // Randomize questions for replayability
+            quizQuestions = shuffleArray([...quizData]);
+            currentQuestionIndex = 0;
+            score = 0;
+            
+            updateScore();
+            document.getElementById('progress-bar').style.width = '0%';
+            
+            document.getElementById('screen-start').classList.remove('active');
+            document.getElementById('screen-end').classList.remove('active');
+            document.getElementById('screen-game').classList.add('active');
+            
+            loadQuestion();
+        }
+
+        function resetGame() {
+            startGame();
+        }
+
+        function loadQuestion() {
+            const q = quizQuestions[currentQuestionIndex];
+            
+            document.getElementById('q-current').innerText = currentQuestionIndex + 1;
+            document.getElementById('q-total').innerText = quizQuestions.length;
+            
+            document.getElementById('question-text').innerText = q.question;
+            document.getElementById('question-image').innerText = q.image || '🧠';
+            
+            const optionsArea = document.getElementById('options-area');
+            optionsArea.innerHTML = '';
+            
+            if (q.type === 'mcq' || q.type === 'tf') {
+                optionsArea.className = 'options';
+                const options = shuffleArray([...q.options]);
+                options.forEach(opt => {
+                    const btn = document.createElement('button');
+                    btn.className = 'option-btn';
+                    btn.innerText = opt;
+                    btn.onclick = () => checkAnswer(opt, q.answer, btn);
+                    optionsArea.appendChild(btn);
+                });
+            } else if (q.type === 'match') {
+                optionsArea.className = '';
+                renderMatch(q);
+            }
+        }
+
+        function checkAnswer(selected, correct, btn) {
+            // Disable all buttons immediately
+            document.querySelectorAll('.option-btn').forEach(b => b.disabled = true);
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            
+            if (selected === correct) {
+                btn.classList.add('correct', 'bounce');
+                handleCorrectAnswer();
+            } else {
+                btn.classList.add('wrong', 'shake');
+                playSound('wrong');
+                showFeedback('Oops! Try again!', 'error');
+                
+                // Allow them to try again after a brief pause
+                setTimeout(() => {
+                    btn.classList.remove('wrong', 'shake');
+                    document.querySelectorAll('.option-btn').forEach(b => b.disabled = false);
+                }, 1200);
+            }
+        }
+
+        // --- MATCH GAME LOGIC ---
+        function renderMatch(question) {
+            selectedMatchId = null;
+            matchedCount = 0;
+            
+            const container = document.createElement('div');
+            container.className = 'match-container';
+            
+            const leftCol = document.createElement('div');
+            leftCol.className = 'match-col';
+            
+            const rightCol = document.createElement('div');
+            rightCol.className = 'match-col';
+            
+            const leftItems = shuffleArray([...question.pairs]);
+            const rightItems = shuffleArray([...question.pairs]);
+            
+            leftItems.forEach(pair => {
+                const btn = document.createElement('button');
+                btn.className = 'match-btn left-item';
+                btn.innerText = pair.label;
+                btn.onclick = () => selectLeft(btn, pair.id);
+                leftCol.appendChild(btn);
+            });
+            
+            rightItems.forEach(pair => {
+                const btn = document.createElement('button');
+                btn.className = 'match-btn right-item';
+                btn.innerText = pair.matchWith;
+                btn.onclick = () => selectRight(btn, pair.id, question.pairs.length);
+                rightCol.appendChild(btn);
+            });
+            
+            container.appendChild(leftCol);
+            container.appendChild(rightCol);
+            document.getElementById('options-area').appendChild(container);
+        }
+
+        function selectLeft(btn, id) {
+            if (btn.classList.contains('matched')) return;
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            
+            // Clear previous selection
+            document.querySelectorAll('.left-item').forEach(b => b.classList.remove('selected'));
+            btn.classList.add('selected');
+            selectedMatchId = id;
+        }
+
+        function selectRight(btn, id, totalPairs) {
+            if (btn.classList.contains('matched')) return;
+            if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+            
+            if (!selectedMatchId) {
+                showFeedback('Select a word on the left first!', 'error');
+                btn.classList.add('shake');
+                playSound('wrong');
+                setTimeout(() => btn.classList.remove('shake'), 400);
+                return;
+            }
+            
+            if (selectedMatchId === id) {
+                // Correct Match
+                btn.classList.add('matched');
+                const leftBtn = document.querySelector('.left-item.selected');
+                leftBtn.classList.remove('selected');
+                leftBtn.classList.add('matched');
+                selectedMatchId = null;
+                matchedCount++;
+                playSound('correct');
+                
+                if (matchedCount === totalPairs) {
+                    // Question Complete!
+                    document.querySelectorAll('.match-btn').forEach(b => b.style.pointerEvents = 'none');
+                    handleCorrectAnswer();
+                }
+            } else {
+                // Wrong Match
+                btn.classList.add('shake');
+                playSound('wrong');
+                showFeedback('Not quite! Try another.', 'error');
+                
+                setTimeout(() => {
+                    btn.classList.remove('shake');
+                }, 400);
+                
+                // Clear left selection to force re-evaluation
+                document.querySelectorAll('.left-item').forEach(b => b.classList.remove('selected'));
+                selectedMatchId = null;
+            }
+        }
+
+        // --- PROGRESS & ENDING ---
+        function handleCorrectAnswer() {
+            score += 10;
+            updateScore();
+            
+            const feedbacks = ['Awesome! 🌟', 'Great Job! 🚀', 'Correct! 🎯', 'Super! ✨', 'You got it! 🎈'];
+            showFeedback(feedbacks[Math.floor(Math.random() * feedbacks.length)], 'success');
+            
+            // Animate progress bar forward
+            const progress = ((currentQuestionIndex + 1) / quizQuestions.length) * 100;
+            document.getElementById('progress-bar').style.width = progress + '%';
+            
+            setTimeout(() => {
+                currentQuestionIndex++;
+                if (currentQuestionIndex < quizQuestions.length) {
+                    loadQuestion();
+                } else {
+                    endGame();
+                }
+            }, 1800);
+        }
+
+        function showFeedback(msg, type) {
+            const toast = document.getElementById('feedback-toast');
+            toast.innerText = msg;
+            toast.className = `feedback ${type} visible`;
+            setTimeout(() => toast.classList.remove('visible'), 1500);
+        }
+
+        function updateScore() {
+            document.getElementById('score-display').innerText = score;
+        }
+
+        function endGame() {
+            document.getElementById('screen-game').classList.remove('active');
+            document.getElementById('screen-end').classList.add('active');
+            
+            document.getElementById('final-score').innerText = score;
+            playSound('win');
+            showConfetti();
+            
+            const maxScore = quizQuestions.length * 10;
+            let starsStr = '';
+            if (score === maxScore) starsStr = '⭐⭐⭐';
+            else if (score >= maxScore * 0.7) starsStr = '⭐⭐';
+            else if (score >= maxScore * 0.4) starsStr = '⭐';
+            else starsStr = '🌟'; 
+            
+            document.getElementById('final-stars').innerText = starsStr;
+        }
+
+        // --- UTILS ---
+        function shuffleArray(arr) {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        function showConfetti() {
+            const colors = ['#f44336', '#e91e63', '#9c27b0', '#673ab7', '#3f51b5', '#2196f3', '#03a9f4', '#00bcd4', '#009688', '#4CAF50', '#8BC34A', '#CDDC39', '#FFEB3B', '#FFC107', '#FF9800', '#FF5722'];
+            for(let i=0; i<80; i++) {
+                const conf = document.createElement('div');
+                conf.className = 'confetti';
+                conf.style.left = Math.random() * 100 + 'vw';
+                conf.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                conf.style.animation = `fall ${Math.random() * 2 + 2}s linear forwards`;
+                
+                // Add varied shapes (squares and circles)
+                if (Math.random() > 0.5) conf.style.borderRadius = '50%';
+                
+                document.body.appendChild(conf);
+                setTimeout(() => conf.remove(), 4000);
+            }
+        }
+    </script>
+</body>
+</html>
